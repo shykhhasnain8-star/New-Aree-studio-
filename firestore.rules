@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isValidStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || val[0] is string);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.themeId is string && data.themeId.size() >= 1 && data.themeId.size() <= 40 &&
+        data.logoId is string && data.logoId.size() >= 1 && data.logoId.size() <= 40 &&
+        data.onboardingDone is bool &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 80)) &&
+        (!('rotationEnabled' in data) || data.rotationEnabled is bool) &&
+        (!('autoLockSeconds' in data) || (data.autoLockSeconds is int && data.autoLockSeconds >= 0 && data.autoLockSeconds <= 3600)) &&
+        (!('dashboardOrder' in data) || isValidStringList(data.dashboardOrder, 20)) &&
+        (!('hiddenCards' in data) || isValidStringList(data.hiddenCards, 20)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReminder(data, userId) {
+      return data.userId == userId &&
+        data.category is string && data.category in ['NAMAZ', 'GYM', 'ROUTINE', 'MADARSA', 'HIFZ', 'WAKEUP', 'SLEEP', 'CUSTOM'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.hour is int && data.hour >= 0 && data.hour <= 23 &&
+        data.minute is int && data.minute >= 0 && data.minute <= 59 &&
+        data.repeatMode is string && data.repeatMode in ['ONCE', 'DAILY', 'WEEKDAYS'] &&
+        data.enabled is bool &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+        (!('weekdaysMask' in data) || (data.weekdaysMask is int && data.weekdaysMask >= 0 && data.weekdaysMask <= 127)) &&
+        (!('soundEnabled' in data) || data.soundEnabled is bool) &&
+        (!('vibrationEnabled' in data) || data.vibrationEnabled is bool) &&
+        (!('presetCategoryId' in data) || (data.presetCategoryId is string && data.presetCategoryId.size() <= 128)) &&
+        (!('customMessage' in data) || (data.customMessage is string && data.customMessage.size() <= 300)) &&
+        (!('rotateMessages' in data) || data.rotateMessages is bool) &&
+        (!('clientUpdatedAt' in data) || data.clientUpdatedAt is int) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPreset(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isValidStringList(data.messages, 100) &&
+        (!('respectful' in data) || data.respectful is bool) &&
+        (!('rotationEnabled' in data) || data.rotationEnabled is bool) &&
+        (!('clientUpdatedAt' in data) || data.clientUpdatedAt is int) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEntry(data, userId) {
+      return data.userId == userId &&
+        data.kind is string && data.kind in ['NOTE', 'SHAYARI', 'QUOTE', 'DIARY', 'LETTER'] &&
+        data.title is string && data.title.size() <= 160 &&
+        data.body is string && data.body.size() <= 10000 &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        (!('author' in data) || (data.author is string && data.author.size() <= 100)) &&
+        (!('pinned' in data) || data.pinned is bool) &&
+        (!('favorite' in data) || data.favorite is bool) &&
+        (!('dateMillis' in data) || data.dateMillis is int) &&
+        (!('clientUpdatedAt' in data) || data.clientUpdatedAt is int) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAlbumMeta(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('itemCount' in data) || (data.itemCount is int && data.itemCount >= 0 && data.itemCount <= 100000)) &&
+        (!('clientUpdatedAt' in data) || data.clientUpdatedAt is int) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlaylistMeta(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('trackTitles' in data) || isValidStringList(data.trackTitles, 500)) &&
+        (!('clientUpdatedAt' in data) || data.clientUpdatedAt is int) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'themeId', 'logoId', 'onboardingDone', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'themeId', 'logoId', 'onboardingDone', 'rotationEnabled', 'autoLockSeconds', 'dashboardOrder', 'hiddenCards', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'themeId', 'logoId', 'onboardingDone', 'rotationEnabled', 'autoLockSeconds', 'dashboardOrder', 'hiddenCards', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(reminderId) &&
+          incoming().keys().hasAll(['userId', 'category', 'title', 'hour', 'minute', 'repeatMode', 'enabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'category', 'title', 'description', 'hour', 'minute', 'repeatMode', 'weekdaysMask', 'enabled', 'soundEnabled', 'vibrationEnabled', 'presetCategoryId', 'customMessage', 'rotateMessages', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+          isValidReminder(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(reminderId) &&
+          isValidReminder(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'description', 'hour', 'minute', 'repeatMode', 'weekdaysMask', 'enabled', 'soundEnabled', 'vibrationEnabled', 'presetCategoryId', 'customMessage', 'rotateMessages', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+
+      match /messagePresets/{presetId} {
+        allow get: if isOwner(userId) && isValidId(presetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(presetId) &&
+          incoming().keys().hasAll(['userId', 'name', 'messages', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'messages', 'respectful', 'rotationEnabled', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+          isValidPreset(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(presetId) &&
+          isValidPreset(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'messages', 'respectful', 'rotationEnabled', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(presetId);
+      }
+
+      match /entries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          incoming().keys().hasAll(['userId', 'kind', 'title', 'body', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'kind', 'title', 'body', 'category', 'author', 'pinned', 'favorite', 'dateMillis', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+          isValidEntry(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+          isValidEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['kind', 'title', 'body', 'category', 'author', 'pinned', 'favorite', 'dateMillis', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /albums/{albumId} {
+        allow get: if isOwner(userId) && isValidId(albumId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(albumId) &&
+          incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'itemCount', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+          isValidAlbumMeta(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(albumId) &&
+          isValidAlbumMeta(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'itemCount', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(albumId);
+      }
+
+      match /playlists/{playlistId} {
+        allow get: if isOwner(userId) && isValidId(playlistId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(playlistId) &&
+          incoming().keys().hasAll(['userId', 'name', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'trackTitles', 'clientUpdatedAt', 'createdAt', 'updatedAt']) &&
+          isValidPlaylistMeta(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(playlistId) &&
+          isValidPlaylistMeta(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'trackTitles', 'clientUpdatedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(playlistId);
+      }
+    }
+  }
+}

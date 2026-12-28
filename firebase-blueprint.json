@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user preferences, theme, logo, and dashboard customization",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "themeId": { "type": "string" },
+        "logoId": { "type": "string" },
+        "onboardingDone": { "type": "boolean" },
+        "rotationEnabled": { "type": "boolean" },
+        "autoLockSeconds": { "type": "integer" },
+        "dashboardOrder": { "type": "array" },
+        "hiddenCards": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "themeId", "logoId", "onboardingDone", "createdAt", "updatedAt"]
+    },
+    "ReminderDoc": {
+      "title": "ReminderDoc",
+      "description": "User reminder across 8 categories (Namaz, Gym, Routine, Madarsa, Hifz, Wake-up, Sleep, Custom)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "hour": { "type": "integer" },
+        "minute": { "type": "integer" },
+        "repeatMode": { "type": "string" },
+        "weekdaysMask": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "vibrationEnabled": { "type": "boolean" },
+        "presetCategoryId": { "type": "string" },
+        "customMessage": { "type": "string" },
+        "rotateMessages": { "type": "boolean" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "title", "hour", "minute", "repeatMode", "enabled", "createdAt", "updatedAt"]
+    },
+    "MessagePresetDoc": {
+      "title": "MessagePresetDoc",
+      "description": "Custom notification message preset category and list of messages",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "messages": { "type": "array" },
+        "respectful": { "type": "boolean" },
+        "rotationEnabled": { "type": "boolean" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "messages", "createdAt", "updatedAt"]
+    },
+    "CollectionEntryDoc": {
+      "title": "CollectionEntryDoc",
+      "description": "Notes, Shayari, Quotes, Diary entries, and Letters/Memories",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "kind": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string" },
+        "author": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "favorite": { "type": "boolean" },
+        "dateMillis": { "type": "integer" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kind", "title", "body", "createdAt", "updatedAt"]
+    },
+    "AlbumMetaDoc": {
+      "title": "AlbumMetaDoc",
+      "description": "Private gallery album metadata (binary files remain encrypted on device)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "itemCount": { "type": "integer" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    },
+    "PlaylistMetaDoc": {
+      "title": "PlaylistMetaDoc",
+      "description": "Music playlist metadata (audio binaries remain on device)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "trackTitles": { "type": "array" },
+        "clientUpdatedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user preferences and profile"
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ReminderDoc" },
+      "description": "Per-user reminders"
+    },
+    "/users/{userId}/messagePresets/{presetId}": {
+      "schema": { "$ref": "#/entities/MessagePresetDoc" },
+      "description": "Per-user custom message presets"
+    },
+    "/users/{userId}/entries/{entryId}": {
+      "schema": { "$ref": "#/entities/CollectionEntryDoc" },
+      "description": "Per-user notes, shayari, quotes, diary, and letters"
+    },
+    "/users/{userId}/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/AlbumMetaDoc" },
+      "description": "Per-user gallery album metadata"
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/PlaylistMetaDoc" },
+      "description": "Per-user music playlist metadata"
+    }
+  }
+}
