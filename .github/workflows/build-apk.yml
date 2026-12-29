@@ -61,15 +61,31 @@ jobs:
             fi
           fi
 
+      - name: Pre-flight check
+        run: |
+          echo "Checking required files..."
+          for f in app/google-services.json app/src/main/res/values/firebase_applet_config.xml debug.keystore gradlew gradle/wrapper/gradle-wrapper.jar gradle/libs.versions.toml; do
+            if [ -f "$f" ]; then
+              echo "OK: $f ($(wc -c < "$f") bytes)"
+            else
+              echo "MISSING: $f"
+            fi
+          done
+          if [ -f app/src/main/java/com/example/ui/AreeStarterScreen.kt ]; then
+            echo "WARNING: Stale AreeStarterScreen.kt is still present in repo!"
+          fi
+          echo "Java version:"
+          java -version
+
       - name: Build Debug APK
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' gradlew
             chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --stacktrace
+            ./gradlew assembleDebug --no-daemon --console=plain
           else
             echo "Wrapper missing; using provisioned Gradle 9.3.1"
-            gradle assembleDebug --no-daemon --stacktrace
+            gradle assembleDebug --no-daemon --console=plain
           fi
 
       - name: Upload Aree APK Artifact
